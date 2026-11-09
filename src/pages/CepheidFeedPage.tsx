@@ -1,41 +1,57 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import Button from "react-bootstrap/Button";
-import { CEPHEID_CLASSES } from "../data/cepheidClasses";
-import type { SpectralClass } from "../types/spectralClass";
-import { nextCepheidClass } from "../lib/cepheidCalibration";
+import type { CepheidCalibrationRange, SpectralClass } from "../types/spectralClass";
 import { previewCepheidDescription } from "../lib/cepheidDescription";
 import { CepheidMedia } from "../components/CepheidMedia";
-export function CepheidFeedPage({ classes }: { classes: SpectralClass[] }) {
+import { likeCepheid, loadCepheidFeed } from "../store/cepheids";
+import { useCepheidDispatch, useCepheidSelector } from "../store/store";
+
+export function CepheidFeedPage({ range }: { range: CepheidCalibrationRange }) {
   const { id } = useParams();
-  const spectralClass =
-    id === undefined
-      ? classes[0]
-      : CEPHEID_CLASSES.find((c) => String(c.id) === id);
-  if (!spectralClass)
-    return (
-      <main className="cepheid-page">
-        <h1>{id ? "Спектральный класс не найден" : "Лента пуста"}</h1>
-        <Link to="/classes">Вернуться к плитке</Link>
-      </main>
-    );
-  const sequence = classes.some((c) => c.id === spectralClass.id)
-    ? classes
-    : CEPHEID_CLASSES;
+  const validId = id === undefined || (/^\d+$/.test(id) && Number.isSafeInteger(Number(id)) && Number(id) > 0);
+  const dispatch = useCepheidDispatch();
+  const { feed, mutation } = useCepheidSelector((state) => state.cepheids);
+  const creator = useCepheidSelector((state) => Boolean(state.cepheidAuth.session));
+
+  useEffect(() => {
+    if (!validId) return;
+    const request = dispatch(loadCepheidFeed({ id: id === undefined ? undefined : Number(id), range }));
+    return () => request.abort();
+  }, [dispatch, id, range, validId]);
+
+  const spectralClass = validId ? feed.data?.spectralClass : null;
+  if (!spectralClass) return (
+    <main className="cepheid-page">
+      {feed.error ? <p role="alert">{feed.error}</p> :
+        (!validId || feed.ready) && <h1>{id ? "Спектральный класс не найден" : "Лента пуста"}</h1>}
+      <Link to="/classes">Вернуться к плитке</Link>
+    </main>
+  );
+
+  async function toggleLike(entry: SpectralClass) {
+    const result = await dispatch(likeCepheid({ id: entry.id, like: entry.is_liked === 1 ? 0 : 1 }));
+    if (likeCepheid.fulfilled.match(result)) await dispatch(loadCepheidFeed({ id: entry.id, range }));
+  }
+
   return (
-    <CepheidFeedCard
-      key={spectralClass.id}
-      spectralClass={spectralClass}
-      nextClass={nextCepheidClass(sequence, spectralClass.id)!}
-    />
+    <>
+      {(feed.error || mutation.error) && <p className="cepheid-feed-status" role="alert">{feed.error || mutation.error}</p>}
+      {feed.data?.mock && !feed.error && <p className="cepheid-feed-status" role="status">Демонстрационные данные</p>}
+      <CepheidFeedCard key={spectralClass.id} spectralClass={spectralClass}
+        onNext={() => dispatch(loadCepheidFeed({ id: spectralClass.id, next: true, range }))}
+        onLike={creator ? () => toggleLike(spectralClass) : undefined} />
+    </>
   );
 }
 function CepheidFeedCard({
   spectralClass,
-  nextClass,
+  onNext,
+  onLike,
 }: {
   spectralClass: SpectralClass;
-  nextClass: SpectralClass;
+  onNext: () => void;
+  onLike?: () => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const { preview, isLong: longDescription } = previewCepheidDescription(
@@ -54,9 +70,12 @@ function CepheidFeedCard({
         aria-label="Параметры спектрального класса"
       >
         <div>
-          <span className="cepheid-circle cepheid-accent" aria-hidden="true">
-            ♥
-          </span>
+          {onLike ? (
+            <button type="button" className="cepheid-circle cepheid-accent"
+              aria-pressed={spectralClass.is_liked === 1}
+              aria-label={spectralClass.is_liked === 1 ? "Снять лайк" : "Поставить лайк"}
+              onClick={onLike}>♥</button>
+          ) : <span className="cepheid-circle cepheid-accent" aria-hidden="true">♥</span>}
           <span aria-label="Количество лайков">
             {spectralClass.likes_count}
           </span>
@@ -69,12 +88,8 @@ function CepheidFeedCard({
           <span className="cepheid-circle">b</span>
           <span>{spectralClass.pl_intercept}</span>
         </div>
-        <Link
-          to={`/feed/${nextClass.id}`}
-          aria-label="Следующий спектральный класс"
-        >
-          <span className="cepheid-circle cepheid-accent">↓</span>
-        </Link>
+        <button type="button" onClick={onNext} aria-label="Следующий спектральный класс"
+          className="cepheid-circle cepheid-accent">↓</button>
       </aside>
       <section className="cepheid-feed-info">
         <h1>{spectralClass.name}</h1>

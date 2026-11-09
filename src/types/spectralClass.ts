@@ -7,6 +7,8 @@ export interface SpectralClass {
   image_url: string;
   video_url: string;
   likes_count: number;
+  is_mine?: number;
+  is_liked?: number;
 }
 export interface CepheidCalibrationRange {
   min_slope: number;

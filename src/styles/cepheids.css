@@ -272,3 +272,58 @@ body {
 .cepheid-page > a {
   color: var(--cepheid-accent);
 }
+.cepheid-request-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: grid;
+  place-items: center;
+  background: rgb(4 10 24 / 55%);
+  color: white;
+}
+
+.cepheid-editor {
+  display: grid;
+  gap: 1rem;
+  max-width: 32rem;
+  justify-items: stretch;
+}
+
+.cepheid-editor > .btn {
+  justify-self: start;
+}
+
+.cepheid-draft-media {
+  display: flex;
+  gap: 1rem;
+}
+
+.cepheid-draft-media img,
+.cepheid-draft-media video {
+  position: static;
+  width: 45%;
+  max-height: 12rem;
+  object-fit: contain;
+}
+
+.cepheid-nav-error {
+  position: absolute;
+  bottom: 100%;
+  margin: 0;
+  padding: 0.5rem 1rem;
+  background: #201426;
+  color: white;
+}
+.cepheid-rail button.cepheid-circle {
+  border: 0;
+}
+
+.cepheid-feed-status {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 2;
+  background: #10223d;
+  padding: 0.3rem 0.6rem;
+  border-radius: 0.4rem;
+}
