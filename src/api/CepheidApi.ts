@@ -59,9 +59,9 @@ export interface HandlerCepheidPublication {
   /** @example "Калибровка зависимости период–светимость" */
   description?: string;
   /** @example -1.4 */
-  pl_intercept: number;
+  pl_intercept?: number | null;
   /** @example -2.76 */
-  pl_slope: number;
+  pl_slope?: number | null;
 }
 
 import type {
@@ -338,22 +338,6 @@ export class Api<
      * No description
      *
      * @tags Спектральные классы
-     * @name GetCepheidFeed
-     * @summary Первый опубликованный спектральный класс
-     * @request GET:/cepheids/feed
-     */
-    getCepheidFeed: (params: RequestParams = {}) =>
-      this.request<DsSpectralClass, void>({
-        path: `/cepheids/feed`,
-        method: "GET",
-        format: "json",
-        ...params,
-      }),
-
-    /**
-     * No description
-     *
-     * @tags Спектральные классы
      * @name GetCepheidFeedById
      * @summary Спектральный класс по ID или следующий в ленте
      * @request GET:/cepheids/feed/{id}
@@ -395,29 +379,6 @@ export class Api<
      * No description
      *
      * @tags Спектральные классы
-     * @name LikeCepheid
-     * @summary Поставить или отменить лайк спектрального класса
-     * @request POST:/cepheids/{id}/like
-     * @secure
-     */
-    likeCepheid: (
-      id: number,
-      appreciation: HandlerCepheidLike,
-      params: RequestParams = {},
-    ) =>
-      this.request<void, void>({
-        path: `/cepheids/${id}/like`,
-        method: "POST",
-        body: appreciation,
-        secure: true,
-        type: ContentType.Json,
-        ...params,
-      }),
-
-    /**
-     * No description
-     *
-     * @tags Спектральные классы
      * @name PublishCepheid
      * @summary Публикация своего черновика спектрального класса
      * @request PUT:/cepheids/{id}/publish
@@ -437,64 +398,27 @@ export class Api<
         format: "json",
         ...params,
       }),
-  };
-  users = {
-    /**
-     * No description
-     *
-     * @tags Пользователи
-     * @name LoginCreate
-     * @summary Вход наблюдателя цефеид
-     * @request POST:/users/login
-     */
-    loginCreate: (
-      credentials: HandlerCepheidCredentials,
-      params: RequestParams = {},
-    ) =>
-      this.request<HandlerCepheidLoginResponse, void>({
-        path: `/users/login`,
-        method: "POST",
-        body: credentials,
-        type: ContentType.Json,
-        format: "json",
-        ...params,
-      }),
 
     /**
      * No description
      *
-     * @tags Пользователи
-     * @name LogoutCreate
-     * @summary Выход наблюдателя и отзыв JWT
-     * @request POST:/users/logout
+     * @tags Спектральные классы
+     * @name LikeCepheid
+     * @summary Поставить или отменить лайк спектрального класса
+     * @request POST:/cepheids/{id}/like
      * @secure
      */
-    logoutCreate: (params: RequestParams = {}) =>
-      this.request<void, void>({
-        path: `/users/logout`,
-        method: "POST",
-        secure: true,
-        ...params,
-      }),
-
-    /**
-     * No description
-     *
-     * @tags Пользователи
-     * @name RegisterCreate
-     * @summary Регистрация наблюдателя цефеид
-     * @request POST:/users/register
-     */
-    registerCreate: (
-      credentials: HandlerCepheidCredentials,
+    likeCepheid: (
+      id: number,
+      appreciation: HandlerCepheidLike,
       params: RequestParams = {},
     ) =>
-      this.request<DsUser, void>({
-        path: `/users/register`,
+      this.request<void, void>({
+        path: `/cepheids/${id}/like`,
         method: "POST",
-        body: credentials,
+        body: appreciation,
+        secure: true,
         type: ContentType.Json,
-        format: "json",
         ...params,
       }),
   };

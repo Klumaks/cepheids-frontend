@@ -15,13 +15,14 @@ interface CepheidSession {
 }
 
 interface CepheidAuthState {
+  authorized: 0 | 1;
   session: CepheidSession | null;
   pending: boolean;
   expired: boolean;
   error: string;
 }
 
-const initialState: CepheidAuthState = { session: null, pending: false, expired: false, error: "" };
+const initialState: CepheidAuthState = { authorized: 0, session: null, pending: false, expired: false, error: "" };
 
 const cepheidAuth = createSlice({
   name: "cepheidAuth",
@@ -36,6 +37,7 @@ const cepheidAuth = createSlice({
       state.error = action.payload;
     },
     authCompleted(state, action: PayloadAction<CepheidSession>) {
+      state.authorized = 1;
       state.session = action.payload;
       state.pending = false;
     },
@@ -60,10 +62,6 @@ export async function loginCepheidObserver(credentials: CepheidCredentials) {
   const { data } = await cepheidHttp.post<CepheidSession>("/api/users/login", credentials);
   localStorage.setItem(jwtKey, data.access_token);
   return data;
-}
-
-export async function registerCepheidObserver(credentials: CepheidCredentials) {
-  await cepheidHttp.post("/api/users/register", credentials);
 }
 
 export async function logoutCepheidObserver(token: string) {

@@ -1,8 +1,8 @@
 import axios from "axios";
 import { createAsyncThunk, createSlice, isAnyOf } from "@reduxjs/toolkit";
-import { Api, type DsSpectralClass } from "../api/CepheidApi";
+import { Api, type DsSpectralClass, type HandlerCepheidPublication } from "../api/CepheidApi";
 import { CEPHEID_CLASSES } from "../data/cepheidClasses";
-import { filterCepheidClasses, nextCepheidClass } from "../lib/cepheidCalibration";
+import { cepheidBounds, filterCepheidClasses, fitCepheidRange, nextCepheidClass } from "../lib/cepheidCalibration";
 import type { CepheidCalibrationRange, SpectralClass } from "../types/spectralClass";
 import { cepheidSessionEnded, cepheidSessionExpired, clearCepheidToken } from "./cepheidAuth";
 
@@ -39,12 +39,11 @@ function cepheidThunk<Args, Result>(
 
 function publishedCepheid(entry: DsSpectralClass): SpectralClass {
   const { id, name, pl_slope, pl_intercept } = entry;
-  if (id === undefined || name === undefined ||
-      typeof pl_slope !== "number" || typeof pl_intercept !== "number") {
+  if (id === undefined || name === undefined) {
     throw new Error("Некорректные данные опубликованного класса.");
   }
   return {
-    id, name, pl_slope, pl_intercept,
+    id, name, pl_slope: pl_slope ?? null, pl_intercept: pl_intercept ?? null,
     description: entry.description ?? "",
     image_url: entry.image_url ?? "",
     video_url: entry.video_url ?? "",
@@ -61,12 +60,24 @@ function isCepheidBackendUnavailable(error: unknown) {
 
 export const loadCepheidGrid = cepheidThunk(
   "loadCepheidGrid",
-  async (range: CepheidCalibrationRange, config, guest) => {
+  async (range: Partial<CepheidCalibrationRange> | null, config, guest) => {
     try {
-      return { classes: ((await api.cepheids.listCepheids(range, config)).data ?? []).map(publishedCepheid), mock: false };
+      const all = (await api.cepheids.listCepheids(undefined, config)).data ?? [];
+      const classes = all.map(publishedCepheid);
+      const bounds = cepheidBounds(classes);
+      const query = range ? fitCepheidRange(range, bounds) : null;
+      const filtered = query && Object.keys(query).length
+        ? ((await api.cepheids.listCepheids(query, config)).data ?? []).map(publishedCepheid)
+        : classes;
+      return {
+        bounds,
+        classes: filtered,
+        mock: false,
+      };
     } catch (error) {
       if (guest && isCepheidBackendUnavailable(error)) {
-        return { classes: filterCepheidClasses(CEPHEID_CLASSES, range), mock: true };
+        const bounds = cepheidBounds(CEPHEID_CLASSES);
+        return { bounds, classes: filterCepheidClasses(CEPHEID_CLASSES, range ? fitCepheidRange(range, bounds) : null), mock: true };
       }
       throw error;
     }
@@ -75,11 +86,15 @@ export const loadCepheidGrid = cepheidThunk(
 
 export const loadCepheidFeed = cepheidThunk(
   "loadCepheidFeed",
-  async ({ id, next, range }: { id?: number; next?: boolean; range: CepheidCalibrationRange }, config, guest) => {
+  async ({ id, next, range }: { id?: number; next?: boolean; range: Partial<CepheidCalibrationRange> | null }, config, guest) => {
     try {
-      const response = id === undefined
-        ? await api.cepheids.getCepheidFeed(config)
-        : await api.cepheids.getCepheidFeedById(id, next ? { next: true } : {}, config);
+      if (id === undefined) {
+        const { data } = await api.cepheids.listCepheids(undefined, config);
+        const first = data?.[0];
+        return { spectralClass: first ? publishedCepheid(first) : null, mock: false };
+      }
+      const response = await api.cepheids.getCepheidFeedById(id, next ? { next: true } : {}, config);
+
       return { spectralClass: publishedCepheid(response.data), mock: false };
     } catch (error) {
       if (guest && isCepheidBackendUnavailable(error)) {
@@ -125,9 +140,7 @@ export const createCepheidDraft = cepheidThunk(
 );
 export const publishCepheid = cepheidThunk(
   "publishCepheid",
-  async ({ id, description, pl_slope, pl_intercept }: {
-    id: number; description: string; pl_slope: number; pl_intercept: number;
-  }, config) => {
+  async ({ id, description, pl_slope, pl_intercept }: HandlerCepheidPublication & { id: number }, config) => {
     await api.cepheids.publishCepheid(id, { description, pl_slope, pl_intercept }, config);
   },
 );
@@ -152,6 +165,7 @@ const requestState = <T>(data: T): CepheidRequestState<T> => ({
 });
 const initialState = {
   grid: requestState<ReturnType<typeof loadCepheidGrid.fulfilled>["payload"] | null>(null),
+
   feed: requestState<ReturnType<typeof loadCepheidFeed.fulfilled>["payload"] | null>(null),
   draft: requestState<ReturnType<typeof loadCepheidDraft.fulfilled>["payload"]>(null),
   mutation: requestState(null),

@@ -7,7 +7,7 @@ import { CepheidMedia } from "../components/CepheidMedia";
 import { likeCepheid, loadCepheidFeed } from "../store/cepheids";
 import { useCepheidDispatch, useCepheidSelector } from "../store/store";
 
-export function CepheidFeedPage({ range }: { range: CepheidCalibrationRange }) {
+export function CepheidFeedPage({ range }: { range: Partial<CepheidCalibrationRange> | null }) {
   const { id } = useParams();
   const validId = id === undefined || (/^\d+$/.test(id) && Number.isSafeInteger(Number(id)) && Number(id) > 0);
   const dispatch = useCepheidDispatch();
@@ -54,6 +54,7 @@ function CepheidFeedCard({
   onLike?: () => void;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const liked = Boolean(onLike) && spectralClass.is_liked === 1;
   const { preview, isLong: longDescription } = previewCepheidDescription(
     spectralClass.description,
   );
@@ -70,23 +71,27 @@ function CepheidFeedCard({
         aria-label="Параметры спектрального класса"
       >
         <div>
-          {onLike ? (
-            <button type="button" className="cepheid-circle cepheid-accent"
-              aria-pressed={spectralClass.is_liked === 1}
-              aria-label={spectralClass.is_liked === 1 ? "Снять лайк" : "Поставить лайк"}
-              onClick={onLike}>♥</button>
-          ) : <span className="cepheid-circle cepheid-accent" aria-hidden="true">♥</span>}
+          <button
+            type="button"
+            className="cepheid-circle cepheid-like"
+            disabled={!onLike}
+            aria-pressed={liked}
+            aria-label={!onLike ? "Войдите, чтобы поставить лайк" : liked ? "Снять лайк" : "Поставить лайк"}
+            onClick={onLike}
+          >
+            <span aria-hidden="true">♥</span>
+          </button>
           <span aria-label="Количество лайков">
             {spectralClass.likes_count}
           </span>
         </div>
         <div>
           <span className="cepheid-circle">a</span>
-          <span>{spectralClass.pl_slope}</span>
+          <span>{spectralClass.pl_slope ?? "—"}</span>
         </div>
         <div>
           <span className="cepheid-circle">b</span>
-          <span>{spectralClass.pl_intercept}</span>
+          <span>{spectralClass.pl_intercept ?? "—"}</span>
         </div>
         <button type="button" onClick={onNext} aria-label="Следующий спектральный класс"
           className="cepheid-circle cepheid-accent">↓</button>

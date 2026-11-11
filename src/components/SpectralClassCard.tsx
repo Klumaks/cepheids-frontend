@@ -16,8 +16,8 @@ export function SpectralClassCard({
       />
       <Card.Body>
         <Card.Title as="h2">{spectralClass.name}</Card.Title>
-        <p>Наклон a = {spectralClass.pl_slope}</p>
-        <p>Свободный член b = {spectralClass.pl_intercept}</p>
+        <p>Наклон a = {spectralClass.pl_slope ?? "—"}</p>
+        <p>Свободный член b = {spectralClass.pl_intercept ?? "—"}</p>
         <span className="cepheid-likes">♥ {spectralClass.likes_count}</span>
       </Card.Body>
     </Card>
