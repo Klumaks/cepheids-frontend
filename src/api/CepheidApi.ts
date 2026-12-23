@@ -269,6 +269,17 @@ export class Api<
         min_b?: number;
         /** Максимальный свободный член */
         max_b?: number;
+        /**
+         * Номер страницы (по умолчанию 1)
+         * @min 1
+         */
+        page?: number;
+        /**
+         * Размер страницы (по умолчанию 12)
+         * @min 1
+         * @max 100
+         */
+        limit?: number;
       },
       params: RequestParams = {},
     ) =>
@@ -338,6 +349,22 @@ export class Api<
      * No description
      *
      * @tags Спектральные классы
+     * @name GetCepheidFeed
+     * @summary Первая карточка случайной ленты
+     * @request GET:/cepheids/feed
+     */
+    getCepheidFeed: (params: RequestParams = {}) =>
+      this.request<DsSpectralClass, void>({
+        path: `/cepheids/feed`,
+        method: "GET",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Спектральные классы
      * @name GetCepheidFeedById
      * @summary Спектральный класс по ID или следующий в ленте
      * @request GET:/cepheids/feed/{id}
@@ -345,7 +372,7 @@ export class Api<
     getCepheidFeedById: (
       id: number,
       query?: {
-        /** Следующий опубликованный класс; в конце переход к первому */
+        /** Следующая карточка текущего набора; после конца новый набор */
         next?: boolean;
       },
       params: RequestParams = {},

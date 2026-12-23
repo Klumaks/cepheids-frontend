@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import Spinner from "react-bootstrap/Spinner";
 import type { CepheidCalibrationRange } from "./types/spectralClass";
@@ -7,6 +7,7 @@ import { CepheidFeedPage } from "./pages/CepheidFeedPage";
 import { CepheidLoginPage } from "./pages/CepheidLoginPage";
 import { CepheidDraftPage } from "./pages/CepheidDraftPage";
 import { CepheidNavigation } from "./components/CepheidNavigation";
+import { loadCepheidFeed } from "./store/cepheids";
 import { expiryHandled } from "./store/cepheidAuth";
 import { useCepheidDispatch, useCepheidSelector } from "./store/store";
 
@@ -23,8 +24,16 @@ export function CepheidsApp() {
 }
 
 function CepheidInterface({ creator }: { creator: boolean }) {
+  const dispatch = useCepheidDispatch();
   const [applied, setApplied] = useState<Partial<CepheidCalibrationRange> | null>(null);
   const { pathname } = useLocation();
+  const feedInitialized = useRef(false);
+  useEffect(() => {
+    if (!feedInitialized.current && !window.location.pathname.startsWith("/feed")) {
+      feedInitialized.current = true;
+      dispatch(loadCepheidFeed({ range: null }));
+    }
+  }, [dispatch]);
   const pending = useCepheidSelector(({ cepheids, cepheidAuth }) =>
     cepheidAuth.pending || Boolean(
       cepheids.grid.requestId || cepheids.feed.requestId ||

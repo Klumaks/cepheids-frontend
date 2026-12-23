@@ -58,26 +58,32 @@ function isCepheidBackendUnavailable(error: unknown) {
     (!error.response || [502, 503, 504].includes(error.response.status));
 }
 
+const PAGE_SIZE = 12;
+
+function readBounds(value: unknown): Partial<CepheidCalibrationRange> {
+  const bounds: Partial<CepheidCalibrationRange> = {};
+  if (typeof value !== "string") return bounds;
+  const parsed = JSON.parse(value);
+  for (const key of ["min_slope", "max_slope", "min_b", "max_b"] as const) {
+    if (typeof parsed[key] === "number") bounds[key] = parsed[key];
+  }
+  return bounds;
+}
+
 export const loadCepheidGrid = cepheidThunk(
   "loadCepheidGrid",
-  async (range: Partial<CepheidCalibrationRange> | null, config, guest) => {
+  async ({ range, page }: { range: Partial<CepheidCalibrationRange> | null; page: number }, config, guest) => {
     try {
-      const all = (await api.cepheids.listCepheids(undefined, config)).data ?? [];
-      const classes = all.map(publishedCepheid);
-      const bounds = cepheidBounds(classes);
-      const query = range ? fitCepheidRange(range, bounds) : null;
-      const filtered = query && Object.keys(query).length
-        ? ((await api.cepheids.listCepheids(query, config)).data ?? []).map(publishedCepheid)
-        : classes;
-      return {
-        bounds,
-        classes: filtered,
-        mock: false,
-      };
+      const response = await api.cepheids.listCepheids({ ...range, page, limit: PAGE_SIZE }, config);
+      const classes = (response.data ?? []).map(publishedCepheid);
+      const bounds = readBounds(response.headers["x-cepheid-bounds"]);
+      const total = Number(response.headers["x-total-count"] ?? classes.length);
+      return { bounds, classes, total, page, mock: false };
     } catch (error) {
       if (guest && isCepheidBackendUnavailable(error)) {
         const bounds = cepheidBounds(CEPHEID_CLASSES);
-        return { bounds, classes: filterCepheidClasses(CEPHEID_CLASSES, range ? fitCepheidRange(range, bounds) : null), mock: true };
+        const matching = filterCepheidClasses(CEPHEID_CLASSES, range ? fitCepheidRange(range, bounds) : null);
+        return { bounds, classes: matching.slice((page-1)*PAGE_SIZE, page*PAGE_SIZE), total: matching.length, page, mock: true };
       }
       throw error;
     }
@@ -89,8 +95,7 @@ export const loadCepheidFeed = cepheidThunk(
   async ({ id, next, range }: { id?: number; next?: boolean; range: Partial<CepheidCalibrationRange> | null }, config, guest) => {
     try {
       if (id === undefined) {
-        const { data } = await api.cepheids.listCepheids(undefined, config);
-        const first = data?.[0];
+        const { data: first } = await api.cepheids.getCepheidFeed(config);
         return { spectralClass: first ? publishedCepheid(first) : null, mock: false };
       }
       const response = await api.cepheids.getCepheidFeedById(id, next ? { next: true } : {}, config);

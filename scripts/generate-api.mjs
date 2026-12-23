@@ -12,6 +12,7 @@ const operations = [
   ["/cepheids", "get", "listCepheids"],
   ["/cepheids", "post", "createCepheidDraft"],
   ["/cepheids/draft", "get", "getCepheidDraft"],
+  ["/cepheids/feed", "get", "getCepheidFeed"],
   ["/cepheids/feed/{id}", "get", "getCepheidFeedById"],
   ["/cepheids/{id}", "delete", "deleteCepheid"],
   ["/cepheids/{id}/publish", "put", "publishCepheid"],

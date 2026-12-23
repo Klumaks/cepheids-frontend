@@ -16,7 +16,9 @@ function CepheidMediaAttempt({ source, kind, name }: CepheidMediaProps) {
   const fallback =
     kind === "image" ? "/media/default.jpg" : "/media/default.mp4";
   const usingDefault = !source || failedSource || source === fallback;
-  const mediaSource = usingDefault ? fallback : source;
+  const mediaSource = usingDefault
+    ? fallback
+    : source.replace(/^http:\/\/(?:localhost|127\.0\.0\.1):9000\/cepheids\//, "/minio-media/");
   const handleError = () => {
     if (usingDefault) setFailedDefault(true);
     else setFailedSource(true);
